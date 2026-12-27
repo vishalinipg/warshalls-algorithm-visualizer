@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Warshall's Algorithm | Transitive Closure</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Cpath d='M8 10h16M8 16h16M8 22h16M10 8v16M22 8v16' stroke='%2322d3ee' stroke-width='2' stroke-linecap='round' opacity='0.5'/%3E%3Ccircle cx='10' cy='10' r='2.5' fill='%23818cf8'/%3E%3Ccircle cx='22' cy='22' r='2.5' fill='%2322d3ee'/%3E%3C/svg%3E">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/inter-ui/3.19.3/inter.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #020617;
+            background-image:
+                radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+                radial-gradient(ellipse at top, rgba(79, 70, 229, 0.14), transparent 60%);
+            background-size: 24px 24px, 100% 100%;
+        }
+        /* Smooth transitions for interactive elements */
+        .matrix-cell {
+            transition: transform 0.2s ease-in-out, border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .matrix-cell:focus-visible {
+            outline: 2px solid transparent;
+            transform: scale(1.05);
+            z-index: 10;
+        }
+        /* Glassmorphism panel styling */
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.72);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body class="text-slate-200 min-h-screen flex flex-col items-center py-10 px-4 sm:px-6 lg:px-8">
+
+    <header class="max-w-4xl w-full text-center mb-10 sm:mb-12">
+        <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400 mb-4">
+            Warshall's Algorithm
+        </h1>
+        <p class="text-slate-400 text-base sm:text-lg max-w-2xl mx-auto">
+            Find the transitive closure of a directed graph. Enter your adjacency matrix below (use <span class="font-mono text-slate-200">1</span> for an edge, <span class="font-mono text-slate-200">0</span> for no edge) and compute all paths of length &ge; 1.
+        </p>
+    </header>
+
+    <main class="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+        <section class="glass-panel rounded-2xl p-5 sm:p-6 shadow-2xl shadow-indigo-900/20 flex flex-col">
+            <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
+                <h2 class="text-xl font-semibold text-white flex items-center gap-2">
+                    <svg class="w-5 h-5 text-indigo-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                    </svg>
+                    Input Graph Matrix
+                </h2>
+                <div class="flex items-center gap-2">
+                    <label for="matrixSize" class="text-sm text-slate-400">Size (N&times;N):</label>
+                    <select id="matrixSize" class="bg-slate-800 border border-slate-700 text-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        <option value="3">3</option>
+                        <option value="4" selected>4</option>
+                        <option value="5">5</option>
+                        <option value="6">6</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="inputMatrixContainer" class="flex justify-center overflow-x-auto pb-2 mb-6 flex-1 items-center"></div>
+
+            <div class="flex flex-wrap gap-3">
+                <button type="button" onclick="runWarshall()" class="flex-1 min-w-[180px] bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-semibold py-3 px-4 rounded-xl shadow-lg shadow-indigo-500/30 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+                    Compute Transitive Closure
+                </button>
+                <button type="button" onclick="loadExample()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold py-3 px-4 rounded-xl transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
+                    Example
+                </button>
+                <button type="button" onclick="resetMatrix()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-semibold py-3 px-4 rounded-xl transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">
+                    Reset
+                </button>
+            </div>
+        </section>
+
+        <section class="glass-panel rounded-2xl p-5 sm:p-6 shadow-2xl shadow-cyan-900/20 flex flex-col">
+            <h2 class="text-xl font-semibold text-white mb-6 flex items-center gap-2">
+                <svg class="w-5 h-5 text-cyan-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                </svg>
+                Transitive Closure Result
+            </h2>
+
+            <div class="relative flex-1 flex flex-col justify-center min-h-[240px]">
+                <div id="outputState" class="absolute inset-0 flex flex-col items-center justify-center rounded-xl bg-slate-900/75 backdrop-blur-sm z-10 transition-opacity duration-300 text-center px-4">
+                    <p id="outputStateTitle" class="text-slate-300 font-medium mb-1">Awaiting computation...</p>
+                    <p id="outputStateSubtitle" class="text-sm text-slate-400">Enter a matrix and click compute.</p>
+                </div>
+
+                <div id="outputMatrixContainer" class="flex justify-center overflow-x-auto pb-2 opacity-0 transition-opacity duration-300" aria-live="polite" aria-atomic="true"></div>
+
+                <div id="legend" class="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 opacity-0 transition-opacity duration-300">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-slate-800 border border-slate-600" aria-hidden="true"></span>
+                        <span class="text-xs text-slate-400">No Path (0)</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-cyan-500/40 border border-cyan-400" aria-hidden="true"></span>
+                        <span class="text-xs text-slate-400">Path Exists (1)</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-cyan-900/60 border-2 border-indigo-400 shadow-[0_0_8px_rgba(99,102,241,0.5)]" aria-hidden="true"></span>
+                        <span class="text-xs text-slate-400">Newly Discovered</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <div id="statusAnnouncement" class="sr-only" role="status" aria-live="polite"></div>
+
+    <footer class="mt-10 sm:mt-12 text-center text-slate-400 text-sm">
+        <p>Time Complexity: <span class="font-mono text-indigo-400">O(V&sup3;)</span> | Space Complexity: <span class="font-mono text-indigo-400">O(V&sup2;)</span></p>
+    </footer>
+
+    <script>
+        const defaultExample = [
+            [0, 1, 0, 1],
+            [0, 0, 1, 0],
+            [1, 1, 0, 0],
+            [0, 0, 0, 0]
+        ];
+
+        let currentSize = 4;
+        let originalMatrix = [];
+        let animationTimers = [];
+        let hasResult = false;
+
+        // Initialize Application
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('matrixSize').addEventListener('change', (e) => {
+                currentSize = parseInt(e.target.value, 10);
+                generateInputMatrix(false);
+            });
+            generateInputMatrix(true);
+        });
+
+        function clearAnimationTimers() {
+            animationTimers.forEach((id) => clearTimeout(id));
+            animationTimers = [];
+        }
+
+        function announce(message) {
+            document.getElementById('statusAnnouncement').textContent = message;
+        }
+
+        // Build a grid with row and column index labels (0..N-1)
+        function createLabeledGrid(size) {
+            const grid = document.createElement('div');
+            grid.className = 'grid gap-1.5 sm:gap-2 items-center justify-items-center';
+            grid.style.gridTemplateColumns = `auto repeat(${size}, minmax(0, 1fr))`;
+
+            // Top-left corner spacer
+            const corner = document.createElement('div');
+            corner.setAttribute('aria-hidden', 'true');
+            grid.appendChild(corner);
+
+            // Column headers
+            for (let j = 0; j < size; j++) {
+                const colLabel = document.createElement('div');
+                colLabel.className = 'text-xs font-mono text-slate-400 pb-0.5 select-none';
+                colLabel.textContent = String(j);
+                colLabel.setAttribute('aria-hidden', 'true');
+                grid.appendChild(colLabel);
+            }
+
+            return grid;
+        }
+
+        function createRowLabel(rowIndex) {
+            const rowLabel = document.createElement('div');
+            rowLabel.className = 'text-xs font-mono text-slate-400 pr-1.5 select-none';
+            rowLabel.textContent = String(rowIndex);
+            rowLabel.setAttribute('aria-hidden', 'true');
+            return rowLabel;
+        }
+
+        // Generate the editable input matrix grid
+        function generateInputMatrix(useDefault = false) {
+            const container = document.getElementById('inputMatrixContainer');
+            container.innerHTML = '';
+
+            const grid = createLabeledGrid(currentSize);
+
+            for (let i = 0; i < currentSize; i++) {
+                grid.appendChild(createRowLabel(i));
+
+                for (let j = 0; j < currentSize; j++) {
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.inputMode = 'numeric';
+                    input.autocomplete = 'off';
+                    input.dataset.row = String(i);
+                    input.dataset.col = String(j);
+                    input.setAttribute('aria-label', `Edge from vertex ${i} to vertex ${j}`);
+
+                    let val = 0;
+                    if (useDefault && defaultExample[i] && defaultExample[i][j] !== undefined) {
+                        val = defaultExample[i][j];
+                    }
+                    input.value = String(val);
+
+                    input.className = 'matrix-cell w-9 h-9 sm:w-12 sm:h-12 md:w-14 md:h-14 bg-slate-800 border border-slate-700 rounded-lg sm:rounded-xl text-center text-base sm:text-lg font-mono text-white shadow-inner focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/60 focus:outline-none';
+
+                    // Sanitize input to a single binary digit (handles typing & pasting safely)
+                    input.addEventListener('input', function () {
+                        const sanitized = this.value.replace(/[^01]/g, '');
+                        this.value = sanitized.length > 0 ? sanitized[sanitized.length - 1] : '0';
+                        if (hasResult) {
+                            hideOutput('Input changed. Click compute to update.');
+                        }
+                    });
+
+                    // Handle paste explicitly so leading/surrounding whitespace doesn't yield 0
+                    input.addEventListener('paste', function (e) {
+                        e.preventDefault();
+                        const text = (e.clipboardData || window.clipboardData).getData('text');
+                        const match = text.match(/[01]/);
+                        this.value = match ? match[0] : '0';
+                        if (hasResult) {
+                            hideOutput('Input changed. Click compute to update.');
+                        }
+                    });
+
+                    // Select all text on focus for faster editing
+                    input.addEventListener('focus', function () {
+                        this.select();
+                    });
+
+                    grid.appendChild(input);
+                }
+            }
+
+            container.appendChild(grid);
+            hideOutput();
+        }
+
+        // Read current state of input matrix
+        function getMatrixFromDOM() {
+            const matrix = Array.from({ length: currentSize }, () => Array(currentSize).fill(0));
+            const inputs = document.querySelectorAll('#inputMatrixContainer input');
+            inputs.forEach((input) => {
+                const r = parseInt(input.dataset.row, 10);
+                const c = parseInt(input.dataset.col, 10);
+                matrix[r][c] = input.value === '1' ? 1 : 0;
+            });
+            return matrix;
+        }
+
+        // Warshall's Algorithm Logic
+        function runWarshall() {
+            originalMatrix = getMatrixFromDOM();
+
+            // Create a deep copy for the reachability matrix
+            const reach = originalMatrix.map((row) => [...row]);
+            const n = currentSize;
+
+            for (let k = 0; k < n; k++) {
+                for (let i = 0; i < n; i++) {
+                    for (let j = 0; j < n; j++) {
+                        // If a path exists from i to k and k to j, then a path exists from i to j
+                        reach[i][j] = reach[i][j] || (reach[i][k] && reach[k][j]);
+                    }
+                }
+            }
+
+            renderOutputMatrix(reach, originalMatrix);
+        }
+
+        // Render the resulting matrix with staggered reveal
+        function renderOutputMatrix(reach, original) {
+            clearAnimationTimers();
+
+            const container = document.getElementById('outputMatrixContainer');
+            container.innerHTML = '';
+
+            const grid = createLabeledGrid(currentSize);
+            let newlyDiscoveredCount = 0;
+
+            for (let i = 0; i < currentSize; i++) {
+                grid.appendChild(createRowLabel(i));
+
+                for (let j = 0; j < currentSize; j++) {
+                    const div = document.createElement('div');
+                    div.className = 'flex items-center justify-center w-9 h-9 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-lg sm:rounded-xl text-base sm:text-lg font-mono font-bold transition-all duration-300 transform scale-0';
+                    div.textContent = String(reach[i][j]);
+
+                    if (reach[i][j] === 1) {
+                        if (original[i][j] === 0) {
+                            newlyDiscoveredCount++;
+                            div.classList.add('bg-cyan-900/40', 'text-cyan-300', 'border-2', 'border-indigo-400/70', 'shadow-[0_0_15px_rgba(99,102,241,0.4)]');
+                            div.setAttribute('aria-label', `Path from vertex ${i} to vertex ${j}: newly discovered`);
+                        } else {
+                            div.classList.add('bg-cyan-500/20', 'text-cyan-300', 'border', 'border-cyan-500/40');
+                            div.setAttribute('aria-label', `Path from vertex ${i} to vertex ${j}: exists`);
+                        }
+                    } else {
+                        div.classList.add('bg-slate-800/60', 'text-slate-400', 'border', 'border-slate-700/80');
+                        div.setAttribute('aria-label', `Path from vertex ${i} to vertex ${j}: none`);
+                    }
+
+                    grid.appendChild(div);
+
+                    const timerId = setTimeout(() => {
+                        div.classList.remove('scale-0');
+                        div.classList.add('scale-100');
+                    }, (i * currentSize + j) * 25);
+                    animationTimers.push(timerId);
+                }
+            }
+
+            container.appendChild(grid);
+            hasResult = true;
+
+            document.getElementById('outputState').classList.add('opacity-0', 'pointer-events-none');
+            const revealId = setTimeout(() => {
+                document.getElementById('outputMatrixContainer').classList.remove('opacity-0');
+                document.getElementById('legend').classList.remove('opacity-0');
+            }, 60);
+            animationTimers.push(revealId);
+
+            announce(`Transitive closure computed for ${currentSize} by ${currentSize} matrix. ${newlyDiscoveredCount} newly discovered path${newlyDiscoveredCount === 1 ? '' : 's'}.`);
+        }
+
+        // Load the default 4x4 example graph
+        function loadExample() {
+            currentSize = 4;
+            document.getElementById('matrixSize').value = '4';
+            generateInputMatrix(true);
+            announce('Loaded default 4 by 4 example matrix.');
+        }
+
+        // Reset the matrix to all zeros
+        function resetMatrix() {
+            generateInputMatrix(false);
+            announce('Matrix reset to all zeros.');
+        }
+
+        function hideOutput(subtitle = 'Enter a matrix and click compute.') {
+            clearAnimationTimers();
+            hasResult = false;
+            document.getElementById('outputStateSubtitle').textContent = subtitle;
+            document.getElementById('outputState').classList.remove('opacity-0', 'pointer-events-none');
+            document.getElementById('outputMatrixContainer').classList.add('opacity-0');
+            document.getElementById('legend').classList.add('opacity-0');
+        }
+    </script>
+</body>
+</html>
